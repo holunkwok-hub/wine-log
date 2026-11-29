@@ -1,5 +1,6 @@
 import { Client } from "@notionhq/client";
 import { requireUser } from "../lib/auth.js";
+import { decodeDataUrl, storePagePhoto } from "../lib/notion-photo.js";
 import {
   DATABASE_ID,
   buildListFilter,
@@ -62,15 +63,25 @@ async function updateWine(req, res) {
     throw error;
   }
 
-  const page = await notion.pages.retrieve({ page_id: id });
-  const warning = optionalFieldWarning(page, body);
-  const properties = buildPropertyUpdates(page, body);
-  if (Object.keys(properties).length === 0) {
-    return res.status(200).json({ success: true, warning, wine: wineFromPage(page) });
-  }
+  if (body.imageBase64) decodeDataUrl(body.imageBase64);
 
-  const updated = await notion.pages.update({ page_id: id, properties });
-  return res.status(200).json({ success: true, warning, wine: wineFromPage(updated) });
+  const page = await notion.pages.retrieve({ page_id: id });
+  const warnings = [optionalFieldWarning(page, body)];
+  const properties = buildPropertyUpdates(page, body);
+  const saved = Object.keys(properties).length
+    ? await notion.pages.update({ page_id: id, properties })
+    : page;
+  if (body.imageBase64) {
+    warnings.push(await storePagePhoto({
+      notion,
+      databaseId: DATABASE_ID,
+      token: process.env.NOTION_TOKEN,
+      pageId: id,
+      dataUrl: body.imageBase64,
+    }));
+  }
+  const warning = warnings.filter(Boolean).join(" ");
+  return res.status(200).json({ success: true, warning, wine: wineFromPage(saved) });
 }
 
 async function readBody(req) {

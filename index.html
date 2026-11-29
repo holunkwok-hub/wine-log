@@ -4,49 +4,126 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Wine Log</title>
-<meta name="theme-color" content="#6b21a8">
+<meta name="theme-color" content="#1a0c10">
 <link rel="manifest" href="manifest.json">
 <style>
-  :root { --bg: #0f0f0f; --card: #1a1a1a; --accent: #a855f7; --text: #f5f5f5; }
+  :root {
+    --ink: #1a0c10;
+    --paper: #f6edd9;
+    --paper-deep: #ead9b8;
+    --ink-soft: #5c4036;
+    --gold: #d7b57a;
+    --gold-2: #f3e0b5;
+    --wine: #8d2f45;
+    --wine-deep: #5c1c2c;
+    --line: rgba(215, 181, 122, 0.45);
+    --muted: #cbb8a6;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 16px; }
-  h1 { text-align: center; font-size: 1.6rem; margin-bottom: 8px; }
-  .subtitle { text-align: center; color: #aaa; margin-bottom: 20px; font-size: 0.9rem; }
-  .card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }
-  video, canvas, img#preview { width: 100%; border-radius: 12px; background: #000; }
-  .btn { width: 100%; padding: 14px; border: none; border-radius: 12px; font-size: 1.1rem; font-weight: 600; cursor: pointer; margin-top: 10px; }
-  .btn-primary { background: var(--accent); color: white; }
-  .btn-secondary { background: #333; color: white; }
-  input, select, textarea { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #333; background: #222; color: white; margin-top: 6px; font-size: 1rem; }
-  label { font-size: 0.85rem; color: #ccc; display: block; margin-top: 12px; }
-  .status { text-align: center; padding: 10px; border-radius: 10px; margin-top: 10px; display: none; }
-  .status.success { background: #166534; display: block; }
-  .status.error { background: #991b1b; display: block; }
-  .hidden { display: none; }
-  .wine-card { background: #222; border-radius: 12px; padding: 12px; }
-  .wine-name { font-weight: 600; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .missing-hint { font-size: 0.72rem; font-weight: 600; color: #fbbf24; background: #3a2a10; border-radius: 999px; padding: 2px 8px; }
-  .wine-meta { color: #aaa; font-size: 0.9rem; margin-top: 4px; }
-  .wine-sub { margin-top: 6px; font-size: 0.85rem; color: #ccc; }
-  .wine-notes { margin-top: 8px; font-size: 0.85rem; color: #ddd; white-space: pre-wrap; }
-  .wine-actions { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
-  .btn-inline { width: auto; min-height: 40px; padding: 8px 18px; font-size: 0.95rem; margin-top: 0; }
-  .edit-title { font-size: 1.15rem; margin: 0 0 4px; }
-  .grape-box { display: none; max-height: 168px; overflow: auto; background: #111; border: 1px solid #333; border-radius: 10px; padding: 8px 12px; margin-top: 6px; }
+  html { background: #10080a; }
+  body {
+    margin: 0 auto;
+    max-width: 520px;
+    min-height: 100dvh;
+    padding: max(14px, env(safe-area-inset-top)) 16px max(22px, env(safe-area-inset-bottom));
+    font-family: "Avenir Next", "PingFang HK", "Noto Sans HK", "Segoe UI", sans-serif;
+    color: var(--paper);
+    background:
+      radial-gradient(900px 420px at 50% -8%, rgba(141, 47, 69, 0.55), transparent 62%),
+      linear-gradient(180deg, #241016 0%, #12080b 48%, #0c0608 100%);
+  }
+  h1, .serif { font-family: Palatino, "Palatino Linotype", "Iowan Old Style", Georgia, serif; }
+  h1 { text-align: center; font-size: 1.85rem; font-weight: 600; letter-spacing: 0.04em; margin: 0 72px 6px; }
+  .eyebrow { text-align: center; letter-spacing: 0.28em; text-transform: uppercase; font-size: 0.68rem; color: var(--gold); margin: 0 0 6px; }
+  .subtitle, .login-note { text-align: center; color: var(--muted); margin: 0 0 16px; font-size: 0.86rem; line-height: 1.45; }
+  .card {
+    background: linear-gradient(180deg, rgba(48, 22, 28, 0.92), rgba(24, 12, 16, 0.94));
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: 16px;
+    margin-bottom: 14px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+  }
+  body:has(#loginSection:not(.hidden)) { display: flex; flex-direction: column; justify-content: center; }
+  #loginSection { margin-top: 0; padding: 28px 20px 22px; }
+  #loginSection h1 { margin: 0 0 8px; }
+  #loginSection h1 { margin: 0 0 8px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; padding: 4px; border-radius: 16px; background: rgba(0,0,0,0.25); border: 1px solid rgba(215,181,122,0.2); }
+  .tabs .btn { margin: 0; background: transparent; color: var(--muted); box-shadow: none; }
+  .tabs .btn.is-on { background: linear-gradient(180deg, #a3445a, var(--wine-deep)); color: var(--gold-2); }
+  video, canvas, #photoPreview, #editPhotoPreview { width: 100%; border-radius: 16px; background: #1a0d10; aspect-ratio: 4 / 3; object-fit: cover; }
+  .viewfinder { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--gold); box-shadow: inset 0 0 0 1px rgba(0,0,0,0.4); }
+  .viewfinder video { border-radius: 0; display: block; }
+  .btn { width: 100%; padding: 13px 14px; border: none; border-radius: 14px; font-size: 1.02rem; font-weight: 650; cursor: pointer; margin-top: 10px; letter-spacing: 0.02em; }
+  .btn-primary { background: linear-gradient(180deg, #a3445a, #6d2436); color: #fff8ee; box-shadow: 0 8px 18px rgba(109, 36, 54, 0.35); }
+  .btn-secondary { background: transparent; color: var(--gold-2); border: 1px solid var(--line); }
+  .btn-inline, .book-controls .btn { width: auto; min-height: 42px; padding: 8px 16px; margin-top: 0; }
+  input, select, textarea {
+    width: 100%; padding: 12px 12px; border-radius: 12px; border: 1px solid rgba(215,181,122,0.28);
+    background: rgba(10, 6, 7, 0.55); color: var(--paper); margin-top: 6px; font-size: 1rem;
+  }
+  textarea { resize: vertical; }
+  label { font-size: 0.78rem; letter-spacing: 0.08em; color: var(--gold); display: block; margin-top: 12px; }
+  .status { text-align: center; padding: 10px 12px; border-radius: 12px; margin-top: 10px; display: none; line-height: 1.4; }
+  .status.success { background: #234237; color: #e7f6ee; display: block; }
+  .status.error { background: #6d2430; color: #ffe8ea; display: block; }
+  .status.info { background: rgba(215,181,122,0.16); color: var(--gold-2); display: block; }
+  .hidden { display: none !important; }
+  .missing-hint { font-size: 0.7rem; font-weight: 700; color: #6a3b12; background: #f3d7a1; border-radius: 999px; padding: 3px 8px; letter-spacing: 0.04em; }
+  .grape-box { display: none; max-height: 168px; overflow: auto; background: rgba(0,0,0,0.25); border: 1px solid rgba(215,181,122,0.25); border-radius: 12px; padding: 8px 12px; margin-top: 6px; }
   .grape-box.visible { display: block; }
-  .grape-box .check-label { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: #eee; font-size: 0.95rem; }
+  .grape-box .check-label { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--paper); font-size: 0.95rem; letter-spacing: 0; }
   .grape-box .check-label input { width: auto; margin: 0; }
-  button:disabled { opacity: 0.6; cursor: default; }
-  .status.info { background: #333; display: block; }
-  .topbar { position: relative; min-height: 44px; }
-  .topbar h1 { margin: 0 72px 8px; }
-  .logout-btn { position: absolute; right: 0; top: 0; width: auto; margin-top: 0; padding: 8px 12px; min-height: 36px; font-size: 0.9rem; }
-  .login-note { text-align: center; color: #aaa; font-size: 0.9rem; margin: 0 0 8px; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .topbar { position: relative; min-height: 48px; }
+  .logout-btn { position: absolute; right: 0; top: 0; width: auto; margin: 0; padding: 8px 12px; min-height: 36px; font-size: 0.88rem; }
+  .filters { display: flex; gap: 8px; margin: 10px 0; }
+  .filters select { margin-top: 0; }
+  .book-viewport { min-height: 68vh; perspective: 1400px; }
+  .page {
+    background:
+      linear-gradient(90deg, rgba(92, 58, 36, 0.16), transparent 18px),
+      linear-gradient(180deg, #fbf4e4 0%, #f3e4c6 100%);
+    color: #2c1814;
+    border-radius: 4px 18px 18px 4px;
+    min-height: 68vh;
+    padding: 16px 16px 18px;
+    box-shadow: -10px 0 0 #e7d3ae, 0 22px 40px rgba(0,0,0,0.38);
+    transform-origin: left center;
+  }
+  .page.turn-next { animation: turnNext 0.42s ease; }
+  .page.turn-prev { animation: turnPrev 0.42s ease; }
+  @keyframes turnNext { from { transform: rotateY(-16deg) translateX(18px); opacity: 0.35; } to { transform: none; opacity: 1; } }
+  @keyframes turnPrev { from { transform: rotateY(14deg) translateX(-18px); opacity: 0.35; } to { transform: none; opacity: 1; } }
+  .page-empty { display: flex; align-items: center; justify-content: center; text-align: center; font-family: Palatino, Georgia, serif; font-size: 1.15rem; }
+  .label-frame { border-radius: 14px; overflow: hidden; background: #2a1714; aspect-ratio: 4 / 3; margin-bottom: 12px; box-shadow: inset 0 0 0 1px rgba(92, 48, 32, 0.25); }
+  .label-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .label-empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #8d6b58; background: repeating-linear-gradient(135deg, #f6ecda, #f6ecda 10px, #f1e3cc 10px, #f1e3cc 20px); }
+  .glass { width: 26px; height: 20px; border: 2px solid #8d6b58; border-radius: 2px 2px 14px 14px; position: relative; margin-bottom: 18px; }
+  .glass:before { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 12px; background: #8d6b58; transform: translateX(-50%); }
+  .glass:after { content: ""; position: absolute; left: 50%; top: calc(100% + 12px); width: 20px; height: 2px; background: #8d6b58; transform: translateX(-50%); }
+  .page h2 { font-family: Palatino, Georgia, serif; font-size: 1.55rem; line-height: 1.2; margin: 0; }
+  .page-kicker { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; color: #8a5a48; font-size: 0.78rem; letter-spacing: 0.12em; }
+  .title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .facts { display: grid; grid-template-columns: 72px 1fr; gap: 6px 10px; margin: 12px 0; font-size: 0.92rem; }
+  .facts dt { color: #8a5a48; }
+  .facts dd { margin: 0; }
+  .page-notes { margin: 8px 0 0; white-space: pre-wrap; line-height: 1.45; color: #3d271f; }
+  .page-actions { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+  .page-actions a { color: var(--wine-deep); font-size: 0.86rem; }
+  .book-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+  .book-controls span { color: var(--gold-2); font-variant-numeric: tabular-nums; letter-spacing: 0.08em; }
+  .edit-title { font-size: 1.4rem; margin: 0 0 8px; text-align: center; }
+  .edit-photo { margin-bottom: 8px; }
+  .edit-photo .btn { margin-top: 8px; }
+  #editPhotoPreview { margin-bottom: 0; }
+  .hint-line { text-align: center; color: var(--muted); font-size: 0.78rem; margin: 8px 0 0; }
 </style>
 </head>
 <body>
 <div id="loginSection" class="card">
-  <h1>🍷 Wine Log</h1>
+  <p class="eyebrow">Wine Cellar</p>
+  <h1>酒窖手記</h1>
   <p class="login-note">請登入。帳號由 Alan 發放，沒有自行註冊。</p>
   <form id="loginForm" autocomplete="on">
     <label for="loginUser">帳號</label>
@@ -60,18 +137,20 @@
 
 <div id="appShell" class="hidden">
 <div class="topbar">
-  <h1>🍷 Wine Log</h1>
+  <h1>酒窖手記</h1>
   <button class="btn btn-secondary logout-btn" id="logoutBtn" type="button">登出</button>
 </div>
-<p class="subtitle">拍照 → AI 分析 → 自動寫入 Notion · <span id="whoami"></span></p>
+<p class="subtitle"><span id="whoami"></span></p>
 
-<div style="display:flex; gap:8px; margin-bottom:16px;">
-  <button class="btn btn-primary" id="tabCapture" style="flex:1;">📸 拍照入庫</button>
-  <button class="btn btn-secondary" id="tabLibrary" style="flex:1;">📖 酒庫</button>
+<div class="tabs">
+  <button class="btn is-on" id="tabCapture" style="flex:1;" type="button">📸 拍照入庫</button>
+  <button class="btn" id="tabLibrary" style="flex:1;" type="button">📖 酒庫</button>
 </div>
 
 <div class="card" id="cameraSection">
-  <video id="video" autoplay playsinline></video>
+  <div class="viewfinder">
+    <video id="video" autoplay playsinline></video>
+  </div>
   <canvas id="canvas" class="hidden"></canvas>
   <img id="preview" class="hidden">
   <button class="btn btn-primary" id="captureBtn">📸 拍照</button>
@@ -80,7 +159,7 @@
 </div>
 
 <div class="card hidden" id="formSection">
-  <img id="photoPreview" style="width:100%;border-radius:12px;margin-bottom:12px;">
+  <img id="photoPreview" alt="酒標預覽">
   <label>酒名 *</label>
   <input id="name" placeholder="例如：Château Margaux 2015">
   <label>類型</label>
@@ -140,9 +219,9 @@
 </div>
 
 <div class="card hidden" id="librarySection">
-  <input id="searchInput" placeholder="搜尋酒名、酒莊..." style="margin-bottom:12px;">
-  <div style="display:flex; gap:8px; margin-bottom:12px;">
-    <select id="filterCountry" style="flex:1;">
+  <input id="searchInput" placeholder="搜尋酒名、酒莊..." aria-label="搜尋酒名、酒莊">
+  <div class="filters">
+    <select id="filterCountry" style="flex:1;" aria-label="國家">
       <option value="">所有國家</option>
       <option>法國</option>
       <option>義大利</option>
@@ -152,18 +231,29 @@
       <option>美國</option>
       <option>其他</option>
     </select>
-    <select id="sortBy" style="flex:1;">
+    <select id="sortBy" style="flex:1;" aria-label="排序">
       <option value="date">按飲用時間</option>
       <option value="country">按國家</option>
       <option value="region">按地區</option>
     </select>
   </div>
   <div id="libraryNotice" class="status"></div>
-  <div id="wineList" style="display:grid; gap:12px;"></div>
+  <div id="bookViewport" class="book-viewport"></div>
+  <div class="book-controls">
+    <button type="button" class="btn btn-secondary btn-inline" id="pagePrev">上一頁</button>
+    <span id="pageCount">0 / 0</span>
+    <button type="button" class="btn btn-secondary btn-inline" id="pageNext">下一頁</button>
+  </div>
+  <p class="hint-line">左右掃，或者用方向鍵翻頁</p>
 </div>
 
 <div class="card hidden" id="editSection">
-  <h2 class="edit-title">編輯酒款</h2>
+  <h2 class="serif edit-title">編輯酒款</h2>
+  <div class="edit-photo">
+    <div id="editPhotoFrame" class="label-frame"></div>
+    <button type="button" class="btn btn-secondary" id="editPhotoBtn">加入相片</button>
+    <input type="file" id="editPhotoInput" accept="image/*" class="hidden">
+  </div>
   <label>酒名 *</label>
   <input id="editName" placeholder="例如：Château Margaux 2015">
   <label>類型</label>
@@ -228,7 +318,10 @@ const tabCapture = document.getElementById('tabCapture');
 const tabLibrary = document.getElementById('tabLibrary');
 const librarySection = document.getElementById('librarySection');
 const editSection = document.getElementById('editSection');
-const wineList = document.getElementById('wineList');
+const bookViewport = document.getElementById('bookViewport');
+const pagePrev = document.getElementById('pagePrev');
+const pageNext = document.getElementById('pageNext');
+const pageCount = document.getElementById('pageCount');
 const searchInput = document.getElementById('searchInput');
 const filterCountry = document.getElementById('filterCountry');
 const sortBy = document.getElementById('sortBy');
@@ -251,6 +344,9 @@ const logoutBtn = document.getElementById('logoutBtn');
 const whoami = document.getElementById('whoami');
 const libraryNotice = document.getElementById('libraryNotice');
 const captureDrinker = document.getElementById('drinker');
+const editPhotoFrame = document.getElementById('editPhotoFrame');
+const editPhotoBtn = document.getElementById('editPhotoBtn');
+const editPhotoInput = document.getElementById('editPhotoInput');
 
 const FALLBACK_SCHEMA = {
   type: ['紅酒', '白酒', '粉紅酒', '汽酒', '加強酒', '其他'],
@@ -268,12 +364,22 @@ let wineSchema = { ...FALLBACK_SCHEMA };
 let currentWines = [];
 let editingId = null;
 let loadSeq = 0;
+let bookIndex = 0;
+let bookAnchorId = '';
+let filterKey = '';
+let editPhotoData = null;
+
+function setTab(which) {
+  tabCapture.classList.toggle('is-on', which === 'capture');
+  tabLibrary.classList.toggle('is-on', which === 'library');
+}
 
 tabCapture.onclick = () => {
   librarySection.classList.add('hidden');
   editSection.classList.add('hidden');
   cameraSection.classList.remove('hidden');
   formSection.classList.add('hidden');
+  setTab('capture');
 };
 
 tabLibrary.onclick = () => {
@@ -281,6 +387,7 @@ tabLibrary.onclick = () => {
   formSection.classList.add('hidden');
   editSection.classList.add('hidden');
   librarySection.classList.remove('hidden');
+  setTab('library');
   loadWines();
 };
 
@@ -301,7 +408,10 @@ function cardIncomplete(w) {
 
 async function loadWines() {
   const seq = ++loadSeq;
-  wineList.innerHTML = '<p style="text-align:center;color:#aaa;">載入中...</p>';
+  const key = [searchInput.value, filterCountry.value, sortBy.value].join('|');
+  const resetPage = key !== filterKey;
+  filterKey = key;
+  pageCount.textContent = '載入中';
   const params = new URLSearchParams({
     query: searchInput.value,
     country: filterCountry.value,
@@ -316,48 +426,174 @@ async function loadWines() {
     wineSchema = { ...FALLBACK_SCHEMA, ...(data.schema || {}) };
     fillDrinkerSelect(captureDrinker, captureDrinker.value);
     currentWines = data.wines || [];
-
-    if (currentWines.length === 0) {
-      wineList.innerHTML = '<p style="text-align:center;color:#aaa;">未有記錄</p>';
-      return;
+    if (resetPage) bookIndex = 0;
+    else {
+      const kept = currentWines.findIndex((wine) => wine.id === bookAnchorId);
+      bookIndex = kept >= 0 ? kept : 0;
     }
-
-    wineList.innerHTML = currentWines.map((w) => {
-      const href = typeof w.url === 'string' && w.url.startsWith('https://') ? w.url : '';
-      const metaLeft = [w.winery, w.vintage].filter((part) => part != null && part !== '').join(' ');
-      const metaRight = [w.country, w.region].filter((part) => part != null && part !== '').join(' ');
-      const meta = [metaLeft, metaRight, w.status, w.drinker ? '飲酒人 ' + w.drinker : ''].filter(Boolean).join(' · ');
-      const sub = [(w.grapes || []).join(', '), w.subregion].filter(Boolean).join(' · ');
-      return `
-      <div class="wine-card">
-        <div class="wine-name">
-          <span>${esc(w.name || '未命名')}</span>
-          ${cardIncomplete(w) ? '<span class="missing-hint">資料未齊</span>' : ''}
-        </div>
-        ${meta ? `<div class="wine-meta">${esc(meta)}</div>` : ''}
-        ${sub ? `<div class="wine-sub">${esc(sub)}</div>` : ''}
-        ${w.notes ? `<div class="wine-notes">${esc(w.notes)}</div>` : ''}
-        <div class="wine-actions">
-          <button type="button" class="btn btn-secondary btn-inline" data-edit="${esc(w.id)}">編輯</button>
-          ${href ? `<a href="${esc(href)}" target="_blank" rel="noopener" style="color:#a855f7;font-size:0.8rem;">在 Notion 開啟 →</a>` : ''}
-        </div>
-      </div>`;
-    }).join('');
+    renderBook(0);
   } catch (e) {
     if (seq !== loadSeq || e.unauthenticated) return;
-    wineList.innerHTML = `<p style="color:#f87171;text-align:center;">載入失敗：${esc(e.message)}</p>`;
+    bookViewport.replaceChildren();
+    const page = document.createElement('div');
+    page.className = 'page page-empty';
+    page.textContent = '載入失敗：' + e.message;
+    bookViewport.appendChild(page);
+    pageCount.textContent = '';
   }
 }
+
+function flip(direction) {
+  const next = bookIndex + direction;
+  if (next < 0 || next >= currentWines.length) return;
+  bookIndex = next;
+  renderBook(direction);
+}
+
+function safePhotoUrl(url) {
+  return typeof url === 'string' && (url.startsWith('https://') || url.startsWith('data:image/')) ? url : '';
+}
+
+function photoPlaceholder() {
+  const empty = document.createElement('div');
+  empty.className = 'label-empty';
+  empty.innerHTML = '<span class="glass"></span><p>未有酒標</p>';
+  return empty;
+}
+
+function renderBook(direction) {
+  bookViewport.replaceChildren();
+  pagePrev.disabled = bookIndex <= 0 || !currentWines.length;
+  pageNext.disabled = bookIndex >= currentWines.length - 1;
+  pageCount.textContent = currentWines.length ? (bookIndex + 1) + ' / ' + currentWines.length : '0 / 0';
+  if (!currentWines.length) {
+    const empty = document.createElement('div');
+    empty.className = 'page page-empty';
+    empty.textContent = '呢個篩選未有酒。';
+    bookViewport.appendChild(empty);
+    return;
+  }
+
+  const wine = currentWines[bookIndex];
+  bookAnchorId = wine.id;
+  const page = document.createElement('article');
+  page.className = 'page' + (direction > 0 ? ' turn-next' : direction < 0 ? ' turn-prev' : '');
+
+  const kicker = document.createElement('div');
+  kicker.className = 'page-kicker';
+  kicker.textContent = [wine.type, wine.vintage].filter((part) => part != null && part !== '').join(' · ') || '未分類';
+  page.appendChild(kicker);
+
+  const frame = document.createElement('div');
+  frame.className = 'label-frame';
+  const photo = safePhotoUrl(wine.photoUrl);
+  if (photo) {
+    const img = document.createElement('img');
+    img.alt = wine.name || '酒標';
+    img.src = photo;
+    img.onerror = () => frame.replaceChildren(photoPlaceholder());
+    frame.appendChild(img);
+  } else {
+    frame.appendChild(photoPlaceholder());
+  }
+  page.appendChild(frame);
+
+  const titleRow = document.createElement('div');
+  titleRow.className = 'title-row';
+  const heading = document.createElement('h2');
+  heading.textContent = wine.name || '未命名';
+  titleRow.appendChild(heading);
+  if (cardIncomplete(wine)) {
+    const hint = document.createElement('span');
+    hint.className = 'missing-hint';
+    hint.textContent = '資料未齊';
+    titleRow.appendChild(hint);
+  }
+  page.appendChild(titleRow);
+
+  const facts = document.createElement('dl');
+  facts.className = 'facts';
+  const rows = [
+    ['酒莊', wine.winery],
+    ['葡萄', (wine.grapes || []).join('、')],
+    ['產區', [wine.region, wine.subregion].filter(Boolean).join(' · ')],
+    ['國家', wine.country],
+    ['飲酒人', wine.drinker],
+    ['狀態', wine.status],
+    ['酒精', wine.alcohol != null && wine.alcohol !== '' ? wine.alcohol + '%' : ''],
+    ['買價', wine.purchasePrice != null && wine.purchasePrice !== '' ? String(wine.purchasePrice) : ''],
+    ['網價', wine.onlinePrice != null && wine.onlinePrice !== '' ? String(wine.onlinePrice) : ''],
+    ['店舖', wine.store],
+    ['評分', wine.personalRating != null && wine.personalRating !== '' ? String(wine.personalRating) : ''],
+    ['飲用', wine.dateDrunk],
+    ['購買', wine.purchaseDate],
+  ];
+  for (const [label, value] of rows) {
+    if (!value) continue;
+    const dt = document.createElement('dt');
+    dt.textContent = label;
+    const dd = document.createElement('dd');
+    dd.textContent = value;
+    facts.appendChild(dt);
+    facts.appendChild(dd);
+  }
+  page.appendChild(facts);
+
+  if (wine.notes) {
+    const notes = document.createElement('p');
+    notes.className = 'page-notes';
+    notes.textContent = wine.notes;
+    page.appendChild(notes);
+  }
+
+  const actions = document.createElement('div');
+  actions.className = 'page-actions';
+  const edit = document.createElement('button');
+  edit.type = 'button';
+  edit.className = 'btn btn-primary btn-inline';
+  edit.textContent = '編輯';
+  edit.onclick = () => openEdit(wine.id);
+  actions.appendChild(edit);
+  if (typeof wine.url === 'string' && wine.url.startsWith('https://')) {
+    const link = document.createElement('a');
+    link.href = wine.url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = '在 Notion 開啟 →';
+    actions.appendChild(link);
+  }
+  page.appendChild(actions);
+  bookViewport.appendChild(page);
+}
+
+pagePrev.onclick = () => flip(-1);
+pageNext.onclick = () => flip(1);
+
+let gesture = null;
+bookViewport.addEventListener('touchstart', (event) => {
+  const touch = event.changedTouches[0];
+  gesture = { x: touch.clientX, y: touch.clientY };
+}, { passive: true });
+bookViewport.addEventListener('touchend', (event) => {
+  if (!gesture) return;
+  const touch = event.changedTouches[0];
+  const dx = touch.clientX - gesture.x;
+  const dy = touch.clientY - gesture.y;
+  gesture = null;
+  if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy)) return;
+  flip(dx < 0 ? 1 : -1);
+}, { passive: true });
+document.addEventListener('keydown', (event) => {
+  if (librarySection.classList.contains('hidden')) return;
+  const field = event.target && event.target.closest && event.target.closest('input, textarea, select');
+  if (field && !field.closest('.hidden') && !field.disabled) return;
+  if (event.key === 'ArrowRight') flip(1);
+  if (event.key === 'ArrowLeft') flip(-1);
+});
 
 searchInput.oninput = () => loadWines();
 filterCountry.onchange = () => loadWines();
 sortBy.onchange = () => loadWines();
-
-wineList.addEventListener('click', (event) => {
-  const button = event.target.closest('[data-edit]');
-  if (!button) return;
-  openEdit(button.getAttribute('data-edit'));
-});
 
 function fillSelect(select, options, current) {
   const currentValue = current == null ? '' : String(current);
@@ -469,6 +705,9 @@ function openEdit(id) {
   );
   document.getElementById('editReferenceUrl').value = wine.referenceUrl || '';
   document.getElementById('editNotes').value = wine.notes || '';
+  editPhotoData = null;
+  showEditPhoto(safePhotoUrl(wine.photoUrl));
+  editPhotoBtn.textContent = wine.photoUrl ? '更換相片' : '加入相片';
   editMessageEl.className = 'status';
   editMessageEl.textContent = '';
   librarySection.classList.add('hidden');
@@ -514,6 +753,7 @@ editSaveBtn.onclick = async () => {
     referenceUrl: document.getElementById('editReferenceUrl').value,
     notes: document.getElementById('editNotes').value,
   };
+  if (editPhotoData) payload.imageBase64 = editPhotoData;
 
   editSaveBtn.disabled = true;
   editCancelBtn.disabled = true;
@@ -549,20 +789,85 @@ async function startCamera() {
   }
 }
 
-captureBtn.onclick = () => {
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
+function compressImage(dataUrl) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxEdge = 1400;
+      const scale = Math.min(1, maxEdge / Math.max(img.width, img.height));
+      const canvasEl = document.createElement('canvas');
+      canvasEl.width = Math.max(1, Math.round(img.width * scale));
+      canvasEl.height = Math.max(1, Math.round(img.height * scale));
+      canvasEl.getContext('2d').drawImage(img, 0, 0, canvasEl.width, canvasEl.height);
+      let quality = 0.72;
+      let out = canvasEl.toDataURL('image/jpeg', quality);
+      while (out.length > 1200000 && quality > 0.42) {
+        quality -= 0.08;
+        out = canvasEl.toDataURL('image/jpeg', quality);
+      }
+      resolve(out);
+    };
+    img.onerror = () => reject(new Error('讀唔到相片'));
+    img.src = dataUrl;
+  });
+}
+
+function showEditPhoto(url) {
+  editPhotoFrame.replaceChildren();
+  if (!url) {
+    editPhotoFrame.appendChild(photoPlaceholder());
+    return;
+  }
+  const img = document.createElement('img');
+  img.id = 'editPhotoPreview';
+  img.alt = '酒標';
+  img.src = url;
+  img.onerror = () => editPhotoFrame.replaceChildren(photoPlaceholder());
+  editPhotoFrame.appendChild(img);
+}
+
+captureBtn.onclick = async () => {
+  canvas.width = video.videoWidth || 1280;
+  canvas.height = video.videoHeight || 960;
   canvas.getContext('2d').drawImage(video, 0, 0);
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-  showForm(dataUrl);
+  try {
+    showForm(await compressImage(canvas.toDataURL('image/jpeg', 0.85)));
+  } catch (error) {
+    alert(error.message || '相片處理失敗');
+  }
 };
 
 uploadBtn.onclick = () => fileInput.click();
-fileInput.onchange = (e) => {
-  const file = e.target.files[0];
+fileInput.onchange = (event) => {
+  const file = event.target.files[0];
+  event.target.value = '';
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = () => showForm(reader.result);
+  reader.onload = async () => {
+    try {
+      showForm(await compressImage(reader.result));
+    } catch (error) {
+      alert(error.message || '相片處理失敗');
+    }
+  };
+  reader.readAsDataURL(file);
+};
+
+editPhotoBtn.onclick = () => editPhotoInput.click();
+editPhotoInput.onchange = (event) => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      editPhotoData = await compressImage(reader.result);
+      showEditPhoto(editPhotoData);
+      editPhotoBtn.textContent = '更換相片';
+    } catch (error) {
+      showEditStatus(error.message || '相片處理失敗', true);
+    }
+  };
   reader.readAsDataURL(file);
 };
 
@@ -692,6 +997,7 @@ function showLogin(message, kind) {
 function showApp(user) {
   loginSection.classList.add('hidden');
   appShell.classList.remove('hidden');
+  if (document.activeElement && loginSection.contains(document.activeElement)) document.activeElement.blur();
   whoami.textContent = '已登入：' + (user.displayName || user.username);
   ensureCamera();
 }

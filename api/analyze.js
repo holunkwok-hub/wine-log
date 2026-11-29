@@ -1,6 +1,7 @@
 import { Client } from "@notionhq/client";
 import OpenAI from "openai";
 import { requireUser } from "../lib/auth.js";
+import { decodeDataUrl, storePagePhoto } from "../lib/notion-photo.js";
 import { DATABASE_ID, drinkerProperty } from "../lib/wine-records.js";
 
 const notion = new Client({ auth: process.env.NOTION_TOKEN });
@@ -27,6 +28,8 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, analysis });
     }
 
+    if (imageBase64) decodeDataUrl(imageBase64);
+
     let analysis = {
       name: name || "未命名酒",
       type: type || "其他",
@@ -50,15 +53,26 @@ export default async function handler(req, res) {
       drinker,
     });
 
+    const photoWarning = imageBase64
+      ? await storePagePhoto({
+        notion,
+        databaseId: DATABASE_ID,
+        token: process.env.NOTION_TOKEN,
+        pageId: created.page.id,
+        dataUrl: imageBase64,
+      })
+      : "";
+
     return res.status(200).json({
       success: true,
       pageUrl: created.page.url,
-      warning: created.warning || "",
+      warning: [created.warning, photoWarning].filter(Boolean).join(" "),
       analysis,
     });
   } catch (error) {
     console.error(error);
-    return res.status(500).json({ error: error.message || "Failed to process" });
+    const status = Number.isInteger(error.status) ? error.status : 500;
+    return res.status(status).json({ error: error.message || "Failed to process" });
   }
 }
 

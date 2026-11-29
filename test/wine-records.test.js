@@ -78,6 +78,7 @@ test("wine payload includes the fields the edit form needs", () => {
   assert.equal(wine.alcohol, 13.5);
   assert.equal(wine.onlinePrice, null);
   assert.equal(wine.incomplete, false);
+  assert.equal(wine.photoUrl, "");
   assert.equal(isMissingKeyInfo({ ...wine, winery: "" }), true);
 });
 

@@ -68,6 +68,10 @@
 
 Notion database 要有一個 select 欄位，名稱必須係 `飲酒人`，選項 `AK`、`Ciel`、`AK + Ciel`。拍照同編輯都可以選，可以留空。如果欄位未建立，其他資料仍然會儲存，頁面會話你飲酒人未寫入。
 
+## 酒標相片
+
+Database 要有一個 **Files** 欄位，名稱必須係 `Photo`。儲存新酒、或者喺編輯頁加入／更換相片，都會用 Notion 的檔案上傳寫入呢個欄。手機上會先壓縮。如果未有 `Photo` 欄，文字仍然會儲存，並提示相片未上傳。唔使加新的環境變數。酒庫會一頁一瓶顯示，相片連結大約一個鐘後會過期，重新打開酒庫就會更新。
+
 ## Notion 設定（必做）
 1. 到 https://www.notion.so/my-integrations 建立 Internal Integration
 2. 複製 Secret
