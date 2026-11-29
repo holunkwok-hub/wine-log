@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vercel dev",
     "build": "echo 'No build step needed'",
-    "test": "node --test test"
+    "test": "node --test --test-concurrency=1 test/*.js",
+    "hash-password": "node scripts/hash-password.js"
   },
   "dependencies": {
     "@notionhq/client": "^2.2.15",

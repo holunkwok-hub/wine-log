@@ -1,21 +1,25 @@
 import { Client } from "@notionhq/client";
 import OpenAI from "openai";
-import { DATABASE_ID } from "../lib/wine-records.js";
+import { requireUser } from "../lib/auth.js";
+import { DATABASE_ID, drinkerProperty } from "../lib/wine-records.js";
 
 const notion = new Client({ auth: process.env.NOTION_TOKEN });
 
-const openai = new OpenAI({
-  apiKey: process.env.XAI_API_KEY,
-  baseURL: "https://api.x.ai/v1",
-});
+function getOpenAI() {
+  return new OpenAI({
+    apiKey: process.env.XAI_API_KEY,
+    baseURL: "https://api.x.ai/v1",
+  });
+}
 
 export default async function handler(req, res) {
-  if (req.method !== "POST") {
-    return res.status(405).json({ error: "Method not allowed" });
-  }
-
   try {
-    const { imageBase64, analyzeOnly, notes, purchasePrice, onlinePrice, name, type, winery, vintage, grapes, region, subregion, country } = req.body;
+    if (!requireUser(req, res)) return;
+    if (req.method !== "POST") {
+      res.setHeader("Allow", "POST");
+      return res.status(405).json({ error: "Method not allowed" });
+    }
+    const { imageBase64, analyzeOnly, notes, purchasePrice, onlinePrice, name, type, winery, vintage, grapes, region, subregion, country, drinker } = req.body || {};
 
     if (analyzeOnly) {
       if (!imageBase64) return res.status(400).json({ error: "Missing image for analysis" });
@@ -39,15 +43,17 @@ export default async function handler(req, res) {
       analysis = { ...analysis, ...(await analyzeWineLabel(imageBase64)) };
     }
 
-    const page = await createNotionPage({
+    const created = await createNotionPage({
       ...analysis,
       purchasePrice: purchasePrice ? Number(purchasePrice) : null,
       onlinePrice: onlinePrice ? Number(onlinePrice) : null,
+      drinker,
     });
 
     return res.status(200).json({
       success: true,
-      pageUrl: page.url,
+      pageUrl: created.page.url,
+      warning: created.warning || "",
       analysis,
     });
   } catch (error) {
@@ -57,7 +63,7 @@ export default async function handler(req, res) {
 }
 
 async function analyzeWineLabel(imageBase64) {
-  const response = await openai.chat.completions.create({
+  const response = await getOpenAI().chat.completions.create({
     model: "grok-4-1-fast-reasoning",
     messages: [
       {
@@ -121,11 +127,24 @@ async function createNotionPage(data) {
 
   properties.Status = { select: { name: "已飲" } };
 
-  const response = await notion.pages.create({
+  let warning = "";
+  if (String(data.drinker || "").trim()) {
+    try {
+      const db = await notion.databases.retrieve({ database_id: DATABASE_ID });
+      const decision = drinkerProperty(data.drinker, db.properties);
+      if (decision?.property) properties["飲酒人"] = decision.property;
+      else if (decision?.skipped) warning = "已寫入，但 Notion 未有「飲酒人」欄位，所以冇寫入飲酒人。";
+    } catch (error) {
+      console.error(error);
+      warning = "已寫入，但讀唔到「飲酒人」欄位，所以冇寫入飲酒人。";
+    }
+  }
+
+  const page = await notion.pages.create({
     parent: { database_id: DATABASE_ID },
     properties,
     icon: { type: "emoji", emoji: "🍷" },
   });
 
-  return response;
+  return { page, warning };
 }

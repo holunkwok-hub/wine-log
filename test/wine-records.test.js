@@ -7,6 +7,7 @@ import {
   buildPropertyUpdates,
   buildSorts,
   isMissingKeyInfo,
+  optionalFieldWarning,
   schemaFromDatabase,
   wineFromPage,
 } from "../lib/wine-records.js";
@@ -175,4 +176,22 @@ test("schema options come from Notion, with the known fallbacks", () => {
   assert.equal(schema.storeType, "select");
   assert.equal(schema.personalRatingType, "number");
   assert.equal(schema.referenceUrlType, "url");
+  assert.deepEqual(schema.drinker, ["AK", "Ciel", "AK + Ciel"]);
+  assert.equal(schema.drinkerPresent, false);
+});
+
+test("飲酒人 is written when the select exists and skipped when it does not", () => {
+  const withDrinker = {
+    ...fullProperties,
+    飲酒人: { type: "select", select: { name: "AK" } },
+  };
+  const changed = buildPropertyUpdates(page(withDrinker), { drinker: "Ciel" });
+  assert.deepEqual(changed["飲酒人"], { select: { name: "Ciel" } });
+  const cleared = buildPropertyUpdates(page(withDrinker), { drinker: "" });
+  assert.deepEqual(cleared["飲酒人"], { select: null });
+  const missing = buildPropertyUpdates(page(fullProperties), { drinker: "AK + Ciel" });
+  assert.equal(missing["飲酒人"], undefined);
+  assert.match(optionalFieldWarning(page(fullProperties), { drinker: "AK" }), /飲酒人/);
+  assert.equal(optionalFieldWarning(page(withDrinker), { drinker: "Ciel" }), "");
+  assert.equal(wineFromPage(page(withDrinker)).drinker, "AK");
 });

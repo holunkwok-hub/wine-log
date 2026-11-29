@@ -1,10 +1,12 @@
 import { Client } from "@notionhq/client";
+import { requireUser } from "../lib/auth.js";
 import {
   DATABASE_ID,
   buildListFilter,
   buildPropertyUpdates,
   buildSorts,
   fallbackSchema,
+  optionalFieldWarning,
   schemaFromDatabase,
   wineFromPage,
 } from "../lib/wine-records.js";
@@ -13,6 +15,7 @@ const notion = new Client({ auth: process.env.NOTION_TOKEN });
 
 export default async function handler(req, res) {
   try {
+    if (!requireUser(req, res)) return;
     if (req.method === "GET") return await listWines(req, res);
     if (req.method === "PATCH") return await updateWine(req, res);
     res.setHeader("Allow", "GET, PATCH");
@@ -60,13 +63,14 @@ async function updateWine(req, res) {
   }
 
   const page = await notion.pages.retrieve({ page_id: id });
+  const warning = optionalFieldWarning(page, body);
   const properties = buildPropertyUpdates(page, body);
   if (Object.keys(properties).length === 0) {
-    return res.status(200).json({ success: true, wine: wineFromPage(page) });
+    return res.status(200).json({ success: true, warning, wine: wineFromPage(page) });
   }
 
   const updated = await notion.pages.update({ page_id: id, properties });
-  return res.status(200).json({ success: true, wine: wineFromPage(updated) });
+  return res.status(200).json({ success: true, warning, wine: wineFromPage(updated) });
 }
 
 async function readBody(req) {

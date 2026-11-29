@@ -37,11 +37,33 @@
   .grape-box .check-label { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: #eee; font-size: 0.95rem; }
   .grape-box .check-label input { width: auto; margin: 0; }
   button:disabled { opacity: 0.6; cursor: default; }
+  .status.info { background: #333; display: block; }
+  .topbar { position: relative; min-height: 44px; }
+  .topbar h1 { margin: 0 72px 8px; }
+  .logout-btn { position: absolute; right: 0; top: 0; width: auto; margin-top: 0; padding: 8px 12px; min-height: 36px; font-size: 0.9rem; }
+  .login-note { text-align: center; color: #aaa; font-size: 0.9rem; margin: 0 0 8px; }
 </style>
 </head>
 <body>
-<h1>🍷 Wine Log</h1>
-<p class="subtitle">拍照 → AI 分析 → 自動寫入 Notion</p>
+<div id="loginSection" class="card">
+  <h1>🍷 Wine Log</h1>
+  <p class="login-note">請登入。帳號由 Alan 發放，沒有自行註冊。</p>
+  <form id="loginForm" autocomplete="on">
+    <label for="loginUser">帳號</label>
+    <input id="loginUser" name="username" autocomplete="username" disabled>
+    <label for="loginPass">密碼</label>
+    <input id="loginPass" name="password" type="password" autocomplete="current-password" disabled>
+    <button class="btn btn-primary" id="loginBtn" type="submit" disabled>登入</button>
+  </form>
+  <div id="loginMessage" class="status info">檢查登入中...</div>
+</div>
+
+<div id="appShell" class="hidden">
+<div class="topbar">
+  <h1>🍷 Wine Log</h1>
+  <button class="btn btn-secondary logout-btn" id="logoutBtn" type="button">登出</button>
+</div>
+<p class="subtitle">拍照 → AI 分析 → 自動寫入 Notion · <span id="whoami"></span></p>
 
 <div style="display:flex; gap:8px; margin-bottom:16px;">
   <button class="btn btn-primary" id="tabCapture" style="flex:1;">📸 拍照入庫</button>
@@ -89,6 +111,13 @@
   </datalist>
   <label>細產區 / 村莊</label>
   <input id="subregion" placeholder="例如：Beaune, Pauillac">
+  <label>飲酒人（可選）</label>
+  <select id="drinker">
+    <option value="">（未填）</option>
+    <option>AK</option>
+    <option>Ciel</option>
+    <option>AK + Ciel</option>
+  </select>
   <label>國家</label>
   <select id="country">
     <option>法國</option>
@@ -129,6 +158,7 @@
       <option value="region">按地區</option>
     </select>
   </div>
+  <div id="libraryNotice" class="status"></div>
   <div id="wineList" style="display:grid; gap:12px;"></div>
 </div>
 
@@ -155,6 +185,8 @@
   <input id="editAlcohol" type="number" step="0.1" inputmode="decimal" placeholder="13.5">
   <label>狀態</label>
   <select id="editStatus"></select>
+  <label>飲酒人（可選）</label>
+  <select id="editDrinker"></select>
   <label>飲用日期</label>
   <input id="editDateDrunk" type="date">
   <label>購買日期</label>
@@ -176,6 +208,7 @@
   <button class="btn btn-primary" id="editSaveBtn" type="button">儲存</button>
   <button class="btn btn-secondary" id="editCancelBtn" type="button">取消</button>
   <div id="editMessage" class="status"></div>
+</div>
 </div>
 
 <script>
@@ -208,6 +241,16 @@ const editStore = document.getElementById('editStore');
 const editStoreSelect = document.getElementById('editStoreSelect');
 const editRating = document.getElementById('editRating');
 const editRatingSelect = document.getElementById('editRatingSelect');
+const loginSection = document.getElementById('loginSection');
+const appShell = document.getElementById('appShell');
+const loginUser = document.getElementById('loginUser');
+const loginPass = document.getElementById('loginPass');
+const loginBtn = document.getElementById('loginBtn');
+const loginMessage = document.getElementById('loginMessage');
+const logoutBtn = document.getElementById('logoutBtn');
+const whoami = document.getElementById('whoami');
+const libraryNotice = document.getElementById('libraryNotice');
+const captureDrinker = document.getElementById('drinker');
 
 const FALLBACK_SCHEMA = {
   type: ['紅酒', '白酒', '粉紅酒', '汽酒', '加強酒', '其他'],
@@ -218,6 +261,7 @@ const FALLBACK_SCHEMA = {
   storeOptions: [],
   personalRatingType: null,
   personalRatingOptions: [],
+  drinker: ['AK', 'Ciel', 'AK + Ciel'],
 };
 
 let wineSchema = { ...FALLBACK_SCHEMA };
@@ -265,11 +309,12 @@ async function loadWines() {
   });
 
   try {
-    const res = await fetch('/api/wines?' + params);
+    const res = await authedFetch('/api/wines?' + params);
     const data = await res.json();
     if (seq !== loadSeq) return;
     if (!data.success) throw new Error(data.error);
     wineSchema = { ...FALLBACK_SCHEMA, ...(data.schema || {}) };
+    fillDrinkerSelect(captureDrinker, captureDrinker.value);
     currentWines = data.wines || [];
 
     if (currentWines.length === 0) {
@@ -281,7 +326,7 @@ async function loadWines() {
       const href = typeof w.url === 'string' && w.url.startsWith('https://') ? w.url : '';
       const metaLeft = [w.winery, w.vintage].filter((part) => part != null && part !== '').join(' ');
       const metaRight = [w.country, w.region].filter((part) => part != null && part !== '').join(' ');
-      const meta = [metaLeft, metaRight, w.status].filter(Boolean).join(' · ');
+      const meta = [metaLeft, metaRight, w.status, w.drinker ? '飲酒人 ' + w.drinker : ''].filter(Boolean).join(' · ');
       const sub = [(w.grapes || []).join(', '), w.subregion].filter(Boolean).join(' · ');
       return `
       <div class="wine-card">
@@ -299,7 +344,7 @@ async function loadWines() {
       </div>`;
     }).join('');
   } catch (e) {
-    if (seq !== loadSeq) return;
+    if (seq !== loadSeq || e.unauthenticated) return;
     wineList.innerHTML = `<p style="color:#f87171;text-align:center;">載入失敗：${esc(e.message)}</p>`;
   }
 }
@@ -403,6 +448,7 @@ function openEdit(id) {
   document.getElementById('editSubregion').value = wine.subregion || '';
   document.getElementById('editAlcohol').value = numOrEmpty(wine.alcohol);
   fillSelect(document.getElementById('editStatus'), wineSchema.status, wine.status || '');
+  fillDrinkerSelect(document.getElementById('editDrinker'), wine.drinker || '');
   document.getElementById('editDateDrunk').value = wine.dateDrunk || '';
   document.getElementById('editPurchaseDate').value = wine.purchaseDate || '';
   document.getElementById('editPurchasePrice').value = numOrEmpty(wine.purchasePrice);
@@ -458,6 +504,7 @@ editSaveBtn.onclick = async () => {
     subregion: document.getElementById('editSubregion').value,
     alcohol: document.getElementById('editAlcohol').value,
     status: document.getElementById('editStatus').value,
+    drinker: document.getElementById('editDrinker').value,
     dateDrunk: document.getElementById('editDateDrunk').value,
     purchaseDate: document.getElementById('editPurchaseDate').value,
     purchasePrice: document.getElementById('editPurchasePrice').value,
@@ -473,7 +520,7 @@ editSaveBtn.onclick = async () => {
   showEditStatus('正在寫入 Notion...', false);
 
   try {
-    const res = await fetch('/api/wines', {
+    const res = await authedFetch('/api/wines', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -482,8 +529,10 @@ editSaveBtn.onclick = async () => {
     try { data = await res.json(); } catch { data = {}; }
     if (!res.ok || !data.success) throw new Error(data.error || '儲存失敗');
     closeEdit();
+    showLibraryNotice(data.warning || '');
     await loadWines();
   } catch (e) {
+    if (e.unauthenticated) return;
     showEditStatus('失敗：' + e.message, true);
   } finally {
     editSaveBtn.disabled = false;
@@ -499,8 +548,6 @@ async function startCamera() {
     alert('無法開啟相機，請用「選擇相簿」或允許相機權限。');
   }
 }
-
-startCamera();
 
 captureBtn.onclick = () => {
   canvas.width = video.videoWidth;
@@ -533,7 +580,7 @@ async function analyzeWithAI(dataUrl) {
   statusEl.style.display = 'block';
 
   try {
-    const res = await fetch('/api/analyze', {
+    const res = await authedFetch('/api/analyze', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ imageBase64: dataUrl, analyzeOnly: true }),
@@ -556,6 +603,7 @@ async function analyzeWithAI(dataUrl) {
       throw new Error(data.error || '分析失敗');
     }
   } catch (e) {
+    if (e.unauthenticated) return;
     statusEl.className = 'status error';
     statusEl.textContent = 'AI 分析失敗：' + e.message + '（可手動填寫）';
   }
@@ -577,6 +625,7 @@ saveBtn.onclick = async () => {
     region: document.getElementById('region').value,
     subregion: document.getElementById('subregion').value,
     country: document.getElementById('country').value,
+    drinker: document.getElementById('drinker').value,
     purchasePrice: document.getElementById('purchasePrice').value,
     onlinePrice: document.getElementById('onlinePrice').value,
     notes: document.getElementById('notes').value,
@@ -588,7 +637,7 @@ saveBtn.onclick = async () => {
   statusEl.style.display = 'block';
 
   try {
-    const res = await fetch('/api/analyze', {
+    const res = await authedFetch('/api/analyze', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -596,15 +645,140 @@ saveBtn.onclick = async () => {
     const data = await res.json();
 
     if (data.success) {
-      statusEl.textContent = `成功！已寫入 Notion：${data.pageUrl}`;
+      statusEl.textContent = data.warning
+        ? `成功！已寫入 Notion：${data.pageUrl}（${data.warning}）`
+        : `成功！已寫入 Notion：${data.pageUrl}`;
     } else {
       throw new Error(data.error || '未知錯誤');
     }
   } catch (e) {
+    if (e.unauthenticated) return;
     statusEl.className = 'status error';
     statusEl.textContent = '失敗：' + e.message;
   }
 };
+
+function fillDrinkerSelect(select, current) {
+  fillSelect(select, wineSchema.drinker, current || '');
+}
+
+function showLibraryNotice(message) {
+  if (!message) {
+    libraryNotice.className = 'status';
+    libraryNotice.textContent = '';
+    return;
+  }
+  libraryNotice.className = 'status info';
+  libraryNotice.textContent = message;
+}
+
+function showLoginMessage(message, kind) {
+  loginMessage.className = kind ? 'status ' + kind : 'status';
+  loginMessage.textContent = message || '';
+}
+
+function showLogin(message, kind) {
+  stopCamera();
+  appShell.classList.add('hidden');
+  loginSection.classList.remove('hidden');
+  const blocked = kind === 'error' && message && message.includes('登入已關閉');
+  loginUser.disabled = blocked;
+  loginPass.disabled = blocked;
+  loginBtn.disabled = blocked;
+  if (message) showLoginMessage(message, kind || 'error');
+  else showLoginMessage('', '');
+}
+
+function showApp(user) {
+  loginSection.classList.add('hidden');
+  appShell.classList.remove('hidden');
+  whoami.textContent = '已登入：' + (user.displayName || user.username);
+  ensureCamera();
+}
+
+let cameraStarted = false;
+function ensureCamera() {
+  if (cameraStarted) return;
+  cameraStarted = true;
+  startCamera();
+}
+
+function stopCamera() {
+  const stream = video.srcObject;
+  if (stream && stream.getTracks) stream.getTracks().forEach((track) => track.stop());
+  video.srcObject = null;
+  cameraStarted = false;
+}
+
+async function authedFetch(url, options) {
+  const res = await fetch(url, options);
+  if (res.status === 401) {
+    let data = {};
+    try { data = await res.json(); } catch { data = {}; }
+    const closed = data.code === 'auth_not_configured';
+    showLogin(data.error || (closed ? '登入尚未設定，請聯絡 Alan。' : '請先登入'), 'error');
+    const error = new Error(data.error || '請先登入');
+    error.unauthenticated = true;
+    throw error;
+  }
+  return res;
+}
+
+async function bootAuth() {
+  try {
+    const res = await fetch('/api/auth');
+    let data = {};
+    try { data = await res.json(); } catch { data = {}; }
+    if (res.ok && data.success) {
+      showApp(data.user);
+      return;
+    }
+    const closed = data.code === 'auth_not_configured';
+    showLogin(closed ? (data.error || '登入尚未設定，請聯絡 Alan。') : '', closed ? 'error' : '');
+  } catch (e) {
+    showLogin('無法檢查登入狀態：' + e.message, 'error');
+  }
+}
+
+async function doLogin() {
+  if (loginBtn.disabled) return;
+  loginBtn.disabled = true;
+  showLoginMessage('登入中...', 'info');
+  try {
+    const res = await fetch('/api/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: loginUser.value.trim(), password: loginPass.value }),
+    });
+    let data = {};
+    try { data = await res.json(); } catch { data = {}; }
+    if (!res.ok || !data.success) {
+      const closed = data.code === 'auth_not_configured';
+      showLogin(data.error || '帳號或密碼不正確', 'error');
+      if (!closed) loginBtn.disabled = false;
+      return;
+    }
+    loginPass.value = '';
+    showApp(data.user);
+  } catch (e) {
+    showLogin('登入失敗：' + e.message, 'error');
+    loginBtn.disabled = false;
+  }
+};
+
+document.getElementById('loginForm').addEventListener('submit', (event) => {
+  event.preventDefault();
+  doLogin();
+});
+
+logoutBtn.onclick = async () => {
+  try {
+    await fetch('/api/auth', { method: 'DELETE' });
+  } catch { /* still return to the login screen */ }
+  showLogin('', '');
+};
+
+bootAuth();
 </script>
 </body>
 </html>
