@@ -23,6 +23,20 @@
   .status.success { background: #166534; display: block; }
   .status.error { background: #991b1b; display: block; }
   .hidden { display: none; }
+  .wine-card { background: #222; border-radius: 12px; padding: 12px; }
+  .wine-name { font-weight: 600; font-size: 1.1rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .missing-hint { font-size: 0.72rem; font-weight: 600; color: #fbbf24; background: #3a2a10; border-radius: 999px; padding: 2px 8px; }
+  .wine-meta { color: #aaa; font-size: 0.9rem; margin-top: 4px; }
+  .wine-sub { margin-top: 6px; font-size: 0.85rem; color: #ccc; }
+  .wine-notes { margin-top: 8px; font-size: 0.85rem; color: #ddd; white-space: pre-wrap; }
+  .wine-actions { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+  .btn-inline { width: auto; min-height: 40px; padding: 8px 18px; font-size: 0.95rem; margin-top: 0; }
+  .edit-title { font-size: 1.15rem; margin: 0 0 4px; }
+  .grape-box { display: none; max-height: 168px; overflow: auto; background: #111; border: 1px solid #333; border-radius: 10px; padding: 8px 12px; margin-top: 6px; }
+  .grape-box.visible { display: block; }
+  .grape-box .check-label { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: #eee; font-size: 0.95rem; }
+  .grape-box .check-label input { width: auto; margin: 0; }
+  button:disabled { opacity: 0.6; cursor: default; }
 </style>
 </head>
 <body>
@@ -107,6 +121,7 @@
       <option>德國</option>
       <option>澳洲</option>
       <option>美國</option>
+      <option>其他</option>
     </select>
     <select id="sortBy" style="flex:1;">
       <option value="date">按飲用時間</option>
@@ -115,6 +130,52 @@
     </select>
   </div>
   <div id="wineList" style="display:grid; gap:12px;"></div>
+</div>
+
+<div class="card hidden" id="editSection">
+  <h2 class="edit-title">編輯酒款</h2>
+  <label>酒名 *</label>
+  <input id="editName" placeholder="例如：Château Margaux 2015">
+  <label>類型</label>
+  <select id="editType"></select>
+  <label>酒莊</label>
+  <input id="editWinery" placeholder="酒莊名稱">
+  <label>年份</label>
+  <input id="editVintage" type="number" inputmode="numeric" placeholder="2015">
+  <label>葡萄品種</label>
+  <div id="editGrapeBox" class="grape-box"></div>
+  <input id="editGrapesExtra" placeholder="Cabernet Sauvignon, Merlot">
+  <label>國家</label>
+  <select id="editCountry"></select>
+  <label>大區</label>
+  <input id="editRegion" list="regionList" placeholder="例如：Burgundy, Bordeaux">
+  <label>細產區 / 村莊</label>
+  <input id="editSubregion" placeholder="例如：Beaune, Pauillac">
+  <label>酒精 %</label>
+  <input id="editAlcohol" type="number" step="0.1" inputmode="decimal" placeholder="13.5">
+  <label>狀態</label>
+  <select id="editStatus"></select>
+  <label>飲用日期</label>
+  <input id="editDateDrunk" type="date">
+  <label>購買日期</label>
+  <input id="editPurchaseDate" type="date">
+  <label>我買的價錢</label>
+  <input id="editPurchasePrice" type="number" step="0.01" placeholder="1200">
+  <label>網上價錢</label>
+  <input id="editOnlinePrice" type="number" step="0.01" placeholder="1500">
+  <label>店舖</label>
+  <input id="editStore" placeholder="買酒嘅店">
+  <select id="editStoreSelect" class="hidden"></select>
+  <label>個人評分</label>
+  <input id="editRating" type="number" step="0.1" placeholder="例如 4.5">
+  <select id="editRatingSelect" class="hidden"></select>
+  <label>參考連結</label>
+  <input id="editReferenceUrl" type="url" placeholder="https://">
+  <label>個人 Notes</label>
+  <textarea id="editNotes" rows="3" placeholder="你的品酒筆記..."></textarea>
+  <button class="btn btn-primary" id="editSaveBtn" type="button">儲存</button>
+  <button class="btn btn-secondary" id="editCancelBtn" type="button">取消</button>
+  <div id="editMessage" class="status"></div>
 </div>
 
 <script>
@@ -133,13 +194,40 @@ const statusEl = document.getElementById('status');
 const tabCapture = document.getElementById('tabCapture');
 const tabLibrary = document.getElementById('tabLibrary');
 const librarySection = document.getElementById('librarySection');
+const editSection = document.getElementById('editSection');
 const wineList = document.getElementById('wineList');
 const searchInput = document.getElementById('searchInput');
 const filterCountry = document.getElementById('filterCountry');
 const sortBy = document.getElementById('sortBy');
+const editMessageEl = document.getElementById('editMessage');
+const editSaveBtn = document.getElementById('editSaveBtn');
+const editCancelBtn = document.getElementById('editCancelBtn');
+const editGrapeBox = document.getElementById('editGrapeBox');
+const editGrapesExtra = document.getElementById('editGrapesExtra');
+const editStore = document.getElementById('editStore');
+const editStoreSelect = document.getElementById('editStoreSelect');
+const editRating = document.getElementById('editRating');
+const editRatingSelect = document.getElementById('editRatingSelect');
+
+const FALLBACK_SCHEMA = {
+  type: ['紅酒', '白酒', '粉紅酒', '汽酒', '加強酒', '其他'],
+  country: ['法國', '義大利', '西班牙', '德國', '澳洲', '美國', '其他'],
+  status: ['已飲', '未開', '贈送', '出售'],
+  grapes: [],
+  storeType: null,
+  storeOptions: [],
+  personalRatingType: null,
+  personalRatingOptions: [],
+};
+
+let wineSchema = { ...FALLBACK_SCHEMA };
+let currentWines = [];
+let editingId = null;
+let loadSeq = 0;
 
 tabCapture.onclick = () => {
   librarySection.classList.add('hidden');
+  editSection.classList.add('hidden');
   cameraSection.classList.remove('hidden');
   formSection.classList.add('hidden');
 };
@@ -147,11 +235,28 @@ tabCapture.onclick = () => {
 tabLibrary.onclick = () => {
   cameraSection.classList.add('hidden');
   formSection.classList.add('hidden');
+  editSection.classList.add('hidden');
   librarySection.classList.remove('hidden');
   loadWines();
 };
 
+function esc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }[ch]));
+}
+
+function cardIncomplete(w) {
+  if (typeof w.incomplete === 'boolean') return w.incomplete;
+  return !w.type || !w.winery || w.vintage == null || !(w.grapes || []).length || !w.country || !w.region;
+}
+
 async function loadWines() {
+  const seq = ++loadSeq;
   wineList.innerHTML = '<p style="text-align:center;color:#aaa;">載入中...</p>';
   const params = new URLSearchParams({
     query: searchInput.value,
@@ -162,34 +267,229 @@ async function loadWines() {
   try {
     const res = await fetch('/api/wines?' + params);
     const data = await res.json();
+    if (seq !== loadSeq) return;
     if (!data.success) throw new Error(data.error);
+    wineSchema = { ...FALLBACK_SCHEMA, ...(data.schema || {}) };
+    currentWines = data.wines || [];
 
-    if (data.wines.length === 0) {
+    if (currentWines.length === 0) {
       wineList.innerHTML = '<p style="text-align:center;color:#aaa;">未有記錄</p>';
       return;
     }
 
-    wineList.innerHTML = data.wines.map(w => `
-      <div style="background:#222;border-radius:12px;padding:12px;">
-        <div style="font-weight:600;font-size:1.1rem;">${w.name}</div>
-        <div style="color:#aaa;font-size:0.9rem;margin-top:4px;">
-          ${w.winery || ''} ${w.vintage || ''} · ${w.country} ${w.region || ''}
+    wineList.innerHTML = currentWines.map((w) => {
+      const href = typeof w.url === 'string' && w.url.startsWith('https://') ? w.url : '';
+      const metaLeft = [w.winery, w.vintage].filter((part) => part != null && part !== '').join(' ');
+      const metaRight = [w.country, w.region].filter((part) => part != null && part !== '').join(' ');
+      const meta = [metaLeft, metaRight, w.status].filter(Boolean).join(' · ');
+      const sub = [(w.grapes || []).join(', '), w.subregion].filter(Boolean).join(' · ');
+      return `
+      <div class="wine-card">
+        <div class="wine-name">
+          <span>${esc(w.name || '未命名')}</span>
+          ${cardIncomplete(w) ? '<span class="missing-hint">資料未齊</span>' : ''}
         </div>
-        <div style="margin-top:6px;font-size:0.85rem;color:#ccc;">
-          ${(w.grapes || []).join(', ')} ${w.subregion ? '· ' + w.subregion : ''}
+        ${meta ? `<div class="wine-meta">${esc(meta)}</div>` : ''}
+        ${sub ? `<div class="wine-sub">${esc(sub)}</div>` : ''}
+        ${w.notes ? `<div class="wine-notes">${esc(w.notes)}</div>` : ''}
+        <div class="wine-actions">
+          <button type="button" class="btn btn-secondary btn-inline" data-edit="${esc(w.id)}">編輯</button>
+          ${href ? `<a href="${esc(href)}" target="_blank" rel="noopener" style="color:#a855f7;font-size:0.8rem;">在 Notion 開啟 →</a>` : ''}
         </div>
-        ${w.notes ? `<div style="margin-top:8px;font-size:0.85rem;color:#ddd;">${w.notes}</div>` : ''}
-        <a href="${w.url}" target="_blank" style="color:#a855f7;font-size:0.8rem;display:inline-block;margin-top:8px;">在 Notion 開啟 →</a>
-      </div>
-    `).join('');
+      </div>`;
+    }).join('');
   } catch (e) {
-    wineList.innerHTML = `<p style="color:#f87171;text-align:center;">載入失敗：${e.message}</p>`;
+    if (seq !== loadSeq) return;
+    wineList.innerHTML = `<p style="color:#f87171;text-align:center;">載入失敗：${esc(e.message)}</p>`;
   }
 }
 
 searchInput.oninput = () => loadWines();
 filterCountry.onchange = () => loadWines();
 sortBy.onchange = () => loadWines();
+
+wineList.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-edit]');
+  if (!button) return;
+  openEdit(button.getAttribute('data-edit'));
+});
+
+function fillSelect(select, options, current) {
+  const currentValue = current == null ? '' : String(current);
+  const values = [...(options || [])].map((option) => String(option));
+  if (currentValue && !values.includes(currentValue)) values.unshift(currentValue);
+  select.replaceChildren();
+  const empty = document.createElement('option');
+  empty.value = '';
+  empty.textContent = '（未填）';
+  select.appendChild(empty);
+  for (const name of values) {
+    const option = document.createElement('option');
+    option.value = name;
+    option.textContent = name;
+    select.appendChild(option);
+  }
+  select.value = currentValue;
+}
+
+function showFlexible(textEl, selectEl, type, options, value) {
+  const useSelect = type === 'select' || type === 'status' || type === 'multi_select';
+  textEl.classList.toggle('hidden', useSelect);
+  selectEl.classList.toggle('hidden', !useSelect);
+  if (useSelect) {
+    fillSelect(selectEl, options, value || '');
+    return;
+  }
+  textEl.value = value == null ? '' : String(value);
+}
+
+function flexibleValue(textEl, selectEl) {
+  return selectEl.classList.contains('hidden') ? textEl.value : selectEl.value;
+}
+
+function renderGrapes(selected) {
+  const known = wineSchema.grapes || [];
+  const chosen = selected || [];
+  editGrapeBox.replaceChildren();
+  if (!known.length) {
+    editGrapeBox.classList.remove('visible');
+    editGrapesExtra.value = chosen.join(', ');
+    editGrapesExtra.placeholder = 'Cabernet Sauvignon, Merlot';
+    return;
+  }
+  editGrapeBox.classList.add('visible');
+  for (const name of known) {
+    const label = document.createElement('label');
+    label.className = 'check-label';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = name;
+    input.checked = chosen.includes(name);
+    label.appendChild(input);
+    label.appendChild(document.createTextNode(name));
+    editGrapeBox.appendChild(label);
+  }
+  editGrapesExtra.value = chosen.filter((name) => !known.includes(name)).join(', ');
+  editGrapesExtra.placeholder = '其他品種，用逗號分隔';
+}
+
+function collectGrapes() {
+  const checked = [...editGrapeBox.querySelectorAll('input:checked')].map((input) => input.value);
+  const extra = editGrapesExtra.value.split(/[,，、]/).map((item) => item.trim()).filter(Boolean);
+  return [...new Set([...checked, ...extra])];
+}
+
+function numOrEmpty(value) {
+  return value == null || value === '' ? '' : String(value);
+}
+
+function showEditStatus(message, isError) {
+  editMessageEl.className = isError ? 'status error' : 'status success';
+  editMessageEl.textContent = message;
+}
+
+function openEdit(id) {
+  const wine = currentWines.find((item) => item.id === id);
+  if (!wine) return;
+  editingId = id;
+  const types = wine.propertyTypes || {};
+  document.getElementById('editName').value = wine.name || '';
+  fillSelect(document.getElementById('editType'), wineSchema.type, wine.type || '');
+  document.getElementById('editWinery').value = wine.winery || '';
+  document.getElementById('editVintage').value = numOrEmpty(wine.vintage);
+  renderGrapes(wine.grapes || []);
+  fillSelect(document.getElementById('editCountry'), wineSchema.country, wine.country || '');
+  document.getElementById('editRegion').value = wine.region || '';
+  document.getElementById('editSubregion').value = wine.subregion || '';
+  document.getElementById('editAlcohol').value = numOrEmpty(wine.alcohol);
+  fillSelect(document.getElementById('editStatus'), wineSchema.status, wine.status || '');
+  document.getElementById('editDateDrunk').value = wine.dateDrunk || '';
+  document.getElementById('editPurchaseDate').value = wine.purchaseDate || '';
+  document.getElementById('editPurchasePrice').value = numOrEmpty(wine.purchasePrice);
+  document.getElementById('editOnlinePrice').value = numOrEmpty(wine.onlinePrice);
+  showFlexible(
+    editStore,
+    editStoreSelect,
+    types.store || wineSchema.storeType,
+    wineSchema.storeOptions,
+    wine.store || '',
+  );
+  showFlexible(
+    editRating,
+    editRatingSelect,
+    types.personalRating || wineSchema.personalRatingType || 'number',
+    wineSchema.personalRatingOptions,
+    wine.personalRating == null ? '' : wine.personalRating,
+  );
+  document.getElementById('editReferenceUrl').value = wine.referenceUrl || '';
+  document.getElementById('editNotes').value = wine.notes || '';
+  editMessageEl.className = 'status';
+  editMessageEl.textContent = '';
+  librarySection.classList.add('hidden');
+  editSection.classList.remove('hidden');
+  window.scrollTo(0, 0);
+}
+
+function closeEdit() {
+  editingId = null;
+  editSection.classList.add('hidden');
+  librarySection.classList.remove('hidden');
+}
+
+editCancelBtn.onclick = () => closeEdit();
+
+editSaveBtn.onclick = async () => {
+  if (!editingId) return;
+  const name = document.getElementById('editName').value.trim();
+  if (!name) {
+    showEditStatus('酒名不能留空', true);
+    return;
+  }
+
+  const payload = {
+    id: editingId,
+    name,
+    type: document.getElementById('editType').value,
+    winery: document.getElementById('editWinery').value,
+    vintage: document.getElementById('editVintage').value,
+    grapes: collectGrapes(),
+    country: document.getElementById('editCountry').value,
+    region: document.getElementById('editRegion').value,
+    subregion: document.getElementById('editSubregion').value,
+    alcohol: document.getElementById('editAlcohol').value,
+    status: document.getElementById('editStatus').value,
+    dateDrunk: document.getElementById('editDateDrunk').value,
+    purchaseDate: document.getElementById('editPurchaseDate').value,
+    purchasePrice: document.getElementById('editPurchasePrice').value,
+    onlinePrice: document.getElementById('editOnlinePrice').value,
+    store: flexibleValue(editStore, editStoreSelect),
+    personalRating: flexibleValue(editRating, editRatingSelect),
+    referenceUrl: document.getElementById('editReferenceUrl').value,
+    notes: document.getElementById('editNotes').value,
+  };
+
+  editSaveBtn.disabled = true;
+  editCancelBtn.disabled = true;
+  showEditStatus('正在寫入 Notion...', false);
+
+  try {
+    const res = await fetch('/api/wines', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    let data = {};
+    try { data = await res.json(); } catch { data = {}; }
+    if (!res.ok || !data.success) throw new Error(data.error || '儲存失敗');
+    closeEdit();
+    await loadWines();
+  } catch (e) {
+    showEditStatus('失敗：' + e.message, true);
+  } finally {
+    editSaveBtn.disabled = false;
+    editCancelBtn.disabled = false;
+  }
+};
 
 async function startCamera() {
   try {

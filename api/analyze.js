@@ -1,5 +1,6 @@
 import { Client } from "@notionhq/client";
 import OpenAI from "openai";
+import { DATABASE_ID } from "../lib/wine-records.js";
 
 const notion = new Client({ auth: process.env.NOTION_TOKEN });
 
@@ -7,8 +8,6 @@ const openai = new OpenAI({
   apiKey: process.env.XAI_API_KEY,
   baseURL: "https://api.x.ai/v1",
 });
-
-const DATA_SOURCE_ID = process.env.NOTION_DATA_SOURCE_ID || "425242c0-587d-81a7-b97c-000b546b91df";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -123,7 +122,7 @@ async function createNotionPage(data) {
   properties.Status = { select: { name: "已飲" } };
 
   const response = await notion.pages.create({
-    parent: { database_id: DATA_SOURCE_ID },
+    parent: { database_id: DATABASE_ID },
     properties,
     icon: { type: "emoji", emoji: "🍷" },
   });

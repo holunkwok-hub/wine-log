@@ -18,7 +18,7 @@
    |------|-------|
    | `NOTION_TOKEN` | 你的 Notion Integration Secret（`secret_...` 或 `ntn_...`） |
    | `OPENAI_API_KEY` | 你的 OpenAI API Key（支援 gpt-4o Vision） |
-   | `NOTION_DATA_SOURCE_ID` | `425242c0-587d-81a7-b97c-000b546b91df`（已預設，可選） |
+   | `NOTION_DATA_SOURCE_ID` | 可選。唔設就用 database id `425242c0-587d-81a3-8cc1-fc26daa9553e`（@notionhq/client 2.x 的 `database_id`）。唔好填 data source id。 |
 
 4. Deploy 完成後，用手機打開你的 Vercel URL，就可以「加到主畫面」當 App 用。
 

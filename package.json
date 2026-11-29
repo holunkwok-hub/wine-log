@@ -2,9 +2,11 @@
   "name": "wine-log-pwa",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "vercel dev",
-    "build": "echo 'No build step needed'"
+    "build": "echo 'No build step needed'",
+    "test": "node --test test"
   },
   "dependencies": {
     "@notionhq/client": "^2.2.15",
