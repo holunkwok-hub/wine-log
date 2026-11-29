@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>Wine Log</title>
+  <rect width="512" height="512" fill="#1a0c10"/>
+  <g fill="none" stroke="#d7b57a" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M118 128H394"/>
+    <path d="M142 128C146 236 196 308 256 328C316 308 366 236 370 128"/>
+    <path d="M256 328V412"/>
+    <path d="M176 412H336"/>
+  </g>
+</svg>
